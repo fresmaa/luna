@@ -176,6 +176,91 @@ def test_full_pipeline():
         return False
 
 
+def test_title_generator():
+    """Test title generation."""
+    print("\nTesting title generator...")
+    from luna_custom.metadata import generate_title, generate_title_variations
+    
+    transcript = "Hari ini saya akan membahas rahasia sukses yang jarang orang tahu. Banyak orang gagal karena tidak memahami konsep dasar ini."
+    
+    title1 = generate_title(transcript, style="engaging")
+    title2 = generate_title(transcript, style="question")
+    variations = generate_title_variations(transcript, count=3)
+    
+    if title1 and title2 and len(variations) == 3:
+        print(f"[OK] Title generator works (3 variations)")
+        return True
+    else:
+        print("[FAIL] Title generator failed")
+        return False
+
+
+def test_description_builder():
+    """Test description generation."""
+    print("\nTesting description builder...")
+    from luna_custom.metadata import generate_description
+    
+    transcript = "Hari ini kita akan belajar tentang Python programming. Mulai dari dasar hingga advanced."
+    
+    desc = generate_description(
+        transcript_text=transcript,
+        original_title="Belajar Python",
+        original_creator="Coding Channel",
+        original_url="https://youtube.com/watch?v=123",
+        language="id"
+    )
+    
+    if desc and len(desc) > 100 and "Disclaimer" in desc:
+        print(f"[OK] Description builder works ({len(desc)} chars)")
+        return True
+    else:
+        print("[FAIL] Description builder failed")
+        return False
+
+
+def test_thumbnail_generator():
+    """Test thumbnail generation."""
+    print("\nTesting thumbnail generator...")
+    from luna_custom.metadata import generate_thumbnail, generate_thumbnail_grid
+    
+    video_path = "output/test_clip.mp4"
+    thumb_output = "output/test_thumbnail.jpg"
+    grid_output = "output/test_thumbnail_grid.jpg"
+    
+    if not os.path.exists(video_path):
+        print(f"[FAIL] Test video not found: {video_path}")
+        return False
+    
+    r1 = generate_thumbnail(video_path, thumb_output, text_overlay="TEST")
+    r2 = generate_thumbnail_grid(video_path, grid_output, columns=3, rows=1)
+    
+    if r1 and os.path.exists(thumb_output) and r2 and os.path.exists(grid_output):
+        print(f"[OK] Thumbnail generator works")
+        return True
+    else:
+        print("[FAIL] Thumbnail generator failed")
+        return False
+
+
+def test_music_library():
+    """Test music library."""
+    print("\nTesting music library...")
+    from luna_custom.metadata import MusicLibrary, create_sample_music_library
+    
+    lib_path = "output/test_music_library"
+    create_sample_music_library(lib_path)
+    
+    library = MusicLibrary(lib_path)
+    stats = library.get_library_stats()
+    
+    if stats and stats["total_tracks"] >= 0 and len(stats["moods"]) == 5:
+        print(f"[OK] Music library works ({len(stats['moods'])} moods)")
+        return True
+    else:
+        print("[FAIL] Music library failed")
+        return False
+
+
 def test_api_routes():
     """Test API routes registration."""
     print("\nTesting API routes...")
@@ -191,6 +276,10 @@ def test_api_routes():
         '/api/custom/transform-audio',
         '/api/custom/transform-visual',
         '/api/custom/add-watermark',
+        '/api/custom/generate-title',
+        '/api/custom/generate-description',
+        '/api/custom/generate-thumbnail',
+        '/api/custom/music-library',
         '/api/custom/health'
     ]
     
@@ -216,6 +305,10 @@ def main():
         ("Visual Transform", test_visual_transform),
         ("Watermark", test_watermark),
         ("Full Pipeline", test_full_pipeline),
+        ("Title Generator", test_title_generator),
+        ("Description Builder", test_description_builder),
+        ("Thumbnail Generator", test_thumbnail_generator),
+        ("Music Library", test_music_library),
         ("API Routes", test_api_routes),
     ]
     
