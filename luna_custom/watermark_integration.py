@@ -66,7 +66,8 @@ def build_watermark_filters(
             logo_size_pct = max(5, min(50, int(watermark_cfg.get('logoSize', 20))))
             logo_opacity = max(10, min(100, int(watermark_cfg.get('logoOpacity', 80)))) / 100.0
             logo_w = int(width * logo_size_pct / 100)
-            logo_h = int(logo_w * 0.75)
+            # Use -1 for height to maintain original aspect ratio
+            logo_h = -1
             logo_pos = str(watermark_cfg.get('logoPos', 'bottom-right'))
             margin = int(width * 0.02)
             
