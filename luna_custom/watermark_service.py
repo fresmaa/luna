@@ -1,13 +1,35 @@
 # luna_custom/watermark_service.py
 # Post-processing watermark overlay using FFmpeg
-# Called after Luna's normal export to apply watermark on top
 
 import os
 import uuid
 import base64
 import subprocess
 import tempfile
+import glob
 from typing import Optional, Dict, Any
+
+
+def _find_system_font() -> str:
+    """Find a usable font file on the system."""
+    # Common Windows fonts
+    font_paths = [
+        os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Fonts', 'arial.ttf'),
+        os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Fonts', 'calibri.ttf'),
+        os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Fonts', 'segoeui.ttf'),
+        os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Fonts', 'tahoma.ttf'),
+        os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Fonts', 'verdana.ttf'),
+    ]
+    for p in font_paths:
+        if os.path.isfile(p):
+            return p
+    # Fallback: search Windows Fonts directory
+    fonts_dir = os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Fonts')
+    if os.path.isdir(fonts_dir):
+        for f in os.listdir(fonts_dir):
+            if f.lower().endswith('.ttf'):
+                return os.path.join(fonts_dir, f)
+    return ''
 
 
 def apply_watermark(
@@ -29,16 +51,15 @@ def apply_watermark(
     if not logo_data and not text:
         return None
 
-    # Create temp output file
     dir_name = os.path.dirname(input_path)
     out_path = os.path.join(dir_name, f"wm_{uuid.uuid4().hex[:8]}.mp4")
 
-    # Build FFmpeg filter chain
     vf_filters = []
     input_args = ['-i', input_path]
     tmp_logo_path = None
+    next_input_label = '0:v'
 
-    # Logo overlay
+    # --- Logo overlay ---
     if logo_data and isinstance(logo_data, str) and logo_data.startswith('data:image'):
         try:
             logo_bytes = base64.b64decode(logo_data.split(',', 1)[1])
@@ -69,16 +90,17 @@ def apply_watermark(
             else:
                 y_expr = '(H-h)/2'
 
-            vf_filters.append(f'[1:v]scale={logo_w}:{logo_h}[logo]')
-            vf_filters.append(f'[0:v][logo]overlay={x_expr}:{y_expr}:format=auto,format=yuva420p,colorchannelmixer=aa={logo_opacity:.2f}[v1]')
-            next_input = '[v1]'
+            # Scale logo with high quality, then overlay with alpha
+            vf_filters.append(f'[1:v]scale={logo_w}:{logo_h}:flags=lanczos[logo]')
+            # Use colorchannelmixer on the logo BEFORE overlay to preserve quality
+            vf_filters.append(f'[logo]format=rgba,colorchannelmixer=aa={logo_opacity:.2f}[logo_alpha]')
+            vf_filters.append(f'[0:v][logo_alpha]overlay={x_expr}:{y_expr}:format=auto[v1]')
+            next_input_label = '[v1]'
         except Exception as e:
             print(f'[watermark_service] Logo decode error: {e}')
-            next_input = '0:v'
-    else:
-        next_input = '0:v'
+            next_input_label = '0:v'
 
-    # Text watermark
+    # --- Text watermark ---
     if text:
         text_size = max(12, min(72, int(watermark_cfg.get('textSize', 24))))
         text_opacity = max(10, min(100, int(watermark_cfg.get('textOpacity', 80)))) / 100.0
@@ -101,31 +123,43 @@ def apply_watermark(
             ty = '(H-th)/2'
 
         escaped_text = text.replace(':', '\\:').replace("'", "\\'")
-        drawtext = f"drawtext=text='{escaped_text}':fontsize={text_size}:fontcolor={text_color}@{text_opacity:.2f}:x={tx}:y={ty}"
 
-        if vf_filters:
-            vf_filters.append(f'{next_input}{drawtext}[vout]')
-        else:
-            vf_filters.append(f'[0:v]{drawtext}[vout]')
+        # Find a system font to avoid Fontconfig errors
+        font_file = _find_system_font()
+        font_param = ''
+        if font_file:
+            # Escape special characters for FFmpeg filter syntax
+            # Backslashes and colons need escaping
+            escaped_font = font_file.replace('\\', '/').replace(':', '\\:')
+            font_param = f":fontfile='{escaped_font}'"
+
+        # Use alpha in fontcolor directly: #RRGGBB@AA
+        alpha_hex = format(int(text_opacity * 255), '02X')
+        fontcolor = f'{text_color}@{text_opacity:.2f}'
+
+        drawtext = f"drawtext=text='{escaped_text}':fontsize={text_size}:fontcolor={fontcolor}:x={tx}:y={ty}{font_param}"
+
+        vf_filters.append(f'{next_input_label}{drawtext}[vout]')
         final_label = '[vout]'
     else:
-        final_label = next_input if vf_filters else None
+        final_label = next_input_label if vf_filters else None
 
     if not vf_filters:
         return None
 
-    # Build FFmpeg command
     cmd = [
         'ffmpeg', '-y',
         *input_args,
         '-filter_complex', ';'.join(vf_filters),
         '-map', final_label,
         '-map', '0:a?',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18',
-        '-c:a', 'aac', '-b:a', '192k',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
+        '-c:a', 'copy',
         '-movflags', '+faststart',
         out_path
     ]
+
+    print(f'[watermark_service] FFmpeg command: {" ".join(cmd)}')
 
     try:
         result = subprocess.run(
@@ -135,13 +169,13 @@ def apply_watermark(
             timeout=300
         )
         if result.returncode != 0:
-            print(f'[watermark_service] FFmpeg error: {result.stderr[-500:]}')
+            print(f'[watermark_service] FFmpeg error: {result.stderr[-1000:]}')
             if os.path.exists(out_path):
                 os.remove(out_path)
             return None
 
-        # Replace original file with watermarked version
         os.replace(out_path, input_path)
+        print(f'[watermark_service] Watermark applied: {input_path}')
         return input_path
 
     except Exception as e:
@@ -174,4 +208,4 @@ def probe_video_size(path: str) -> tuple:
                 return int(parts[0]), int(parts[1])
     except Exception:
         pass
-    return 1920, 1080  # fallback
+    return 1920, 1080

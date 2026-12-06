@@ -492,21 +492,23 @@
     const textOverlay = document.getElementById('wmTextOverlay');
 
     if (!frameBox) return;
-    const fw = frameBox.offsetWidth || 400;
-    const fh = frameBox.offsetHeight || 600;
     const marginPct = 2;
+    
+    // Get actual container dimensions
+    const containerWidth = frameBox.offsetWidth;
+    const containerHeight = frameBox.offsetHeight;
 
     if (logoOverlay && logoImg) {
       if (s.logoData) {
         logoOverlay.classList.remove('hidden');
         logoImg.src = s.logoData;
+        // Use percentage-based sizing to match render
         const sizePct = s.logoSize;
-        const maxDim = Math.min(fw, fh) * (sizePct / 100);
-        logoOverlay.style.width = maxDim + 'px';
+        logoOverlay.style.width = sizePct + '%';
         logoOverlay.style.height = 'auto';
-        logoOverlay.style.opacity = s.logoOpacity / 100;
-        logoOverlay.style.maxWidth = 'none';
+        logoOverlay.style.maxWidth = sizePct + '%';
         logoOverlay.style.maxHeight = 'none';
+        logoOverlay.style.opacity = s.logoOpacity / 100;
         applyStyle(logoOverlay, posToStyle(s.logoPos, marginPct));
       } else {
         logoOverlay.classList.add('hidden');
@@ -517,7 +519,12 @@
       if (s.text) {
         textOverlay.classList.remove('hidden');
         textOverlay.textContent = s.text;
-        textOverlay.style.fontSize = s.textSize + 'px';
+        // Calculate pixel size based on container width
+        // textSize is in pixels for 1080p video, scale it to current container
+        const baseVideoWidth = 1080;
+        const scale = containerWidth / baseVideoWidth;
+        const scaledSize = Math.round(s.textSize * scale);
+        textOverlay.style.fontSize = scaledSize + 'px';
         textOverlay.style.color = s.textColor;
         textOverlay.style.opacity = s.textOpacity / 100;
         applyStyle(textOverlay, posToStyle(s.textPos, marginPct));
@@ -555,80 +562,16 @@
     window.buildClipExportBody = function(clip) {
       const body = orig(clip);
       const wm = getWmExportData();
+      console.log('[luna_custom] buildClipExportBody called, watermark data:', wm);
       if (wm.watermark.logoData || wm.watermark.text) {
         body.watermark = wm.watermark;
+        console.log('[luna_custom] Watermark added to export body');
+      } else {
+        console.log('[luna_custom] No watermark data to add');
       }
       return body;
     };
     console.log('[luna_custom] buildClipExportBody patched for watermark');
-  }
-
-  function patchExportFunctions() {
-    if (typeof window.downloadClip !== 'function' || typeof window.exportToWorkspace !== 'function') {
-      setTimeout(patchExportFunctions, 500);
-      return;
-    }
-
-    const origDownload = window.downloadClip;
-    const origExport = window.exportToWorkspace;
-
-    window.downloadClip = async function() {
-      const result = await origDownload.apply(this, arguments);
-      await applyWatermarkToExport();
-      return result;
-    };
-
-    window.exportToWorkspace = async function() {
-      const result = await origExport.apply(this, arguments);
-      await applyWatermarkToExport();
-      return result;
-    };
-
-    console.log('[luna_custom] Export functions patched for watermark');
-  }
-
-  async function applyWatermarkToExport() {
-    const wm = getWmExportData();
-    if (!wm.watermark.logoData && !wm.watermark.text) {
-      return;
-    }
-
-    try {
-      const clip = (typeof activeClip === 'function') ? activeClip() : null;
-      if (!clip) return;
-
-      const projectId = window.PROJECT_ID || document.body?.dataset?.projectId;
-      if (!projectId) return;
-
-      const exportPath = clip.lastExportPath;
-      if (!exportPath) return;
-
-      const response = await fetch('/api/custom/apply-watermark', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          video_path: exportPath,
-          watermark: wm.watermark
-        })
-      });
-
-      if (!response.ok) {
-        console.error('[luna_custom] Watermark apply failed:', response.statusText);
-        return;
-      }
-
-      const result = await response.json();
-      if (result.success) {
-        console.log('[luna_custom] Watermark applied successfully');
-        if (typeof showToast === 'function') {
-          showToast('Watermark applied!', 'success');
-        }
-      } else {
-        console.error('[luna_custom] Watermark apply error:', result.error);
-      }
-    } catch (error) {
-      console.error('[luna_custom] Watermark apply error:', error);
-    }
   }
 
   function patchSwitchRightTab() {
