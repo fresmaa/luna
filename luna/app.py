@@ -4511,5 +4511,12 @@ except Exception as _cleanup_err:  # pragma: no cover - best effort at startup
     logger.warning(f"Could not clean old job folders or source cache: {_cleanup_err}")
 
 
+try:
+    from luna_custom import register_custom_routes
+    register_custom_routes(app)
+except ImportError:
+    pass
+
+
 
 
