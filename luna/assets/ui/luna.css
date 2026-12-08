@@ -632,25 +632,48 @@ body {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Solid pill buttons for modals */
+/* Unified compact solid pill buttons (dark & light mode consistent, zero glow borders) */
+.pill-btn:not(.hidden) {
+  display: inline-flex;
+}
 .pill-btn {
+  align-items: center;
+  justify-content: center;
+  height: 30px !important;
+  padding: 0 14px !important;
+  font-size: 12px !important;
+  line-height: 1;
   border-radius: 9999px !important;
-  transition: all 180ms ease;
+  border: none !important;
+  box-shadow: none !important;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+.pill-btn-primary {
+  background-color: #ededed !important;
+  color: #0a0a0a !important;
+}
+.pill-btn-primary:hover:not(:disabled) {
+  background-color: #ffffff !important;
+  color: #0a0a0a !important;
 }
 .pill-btn-charcoal {
   background-color: #242424 !important;
   color: #e5e5e5 !important;
 }
-.pill-btn-charcoal:hover {
+.pill-btn-charcoal:hover:not(:disabled) {
   background-color: #303030 !important;
   color: #ffffff !important;
 }
-.pill-btn-danger {
+.pill-btn-danger,
+#confirmModalProceedBtn.is-danger {
   background-color: #dc2626 !important;
   color: #ffffff !important;
 }
-.pill-btn-danger:hover {
+.pill-btn-danger:hover:not(:disabled),
+#confirmModalProceedBtn.is-danger:hover:not(:disabled) {
   background-color: #ef4444 !important;
+  color: #ffffff !important;
 }
 
 /* Floating pill navigation styles. */
@@ -787,11 +810,6 @@ html[data-init-clipper="1"] #drawer-ai-clip {
   transform: translateX(18px);
 }
 
-#confirmModalProceedBtn.is-danger {
-  color: #f87171 !important;
-  border-color: rgba(248, 113, 113, 0.35) !important;
-}
-
 /* Strip ugly native OS up/down spinner buttons on dark numeric inputs */
 .luna-num-input::-webkit-outer-spin-button,
 .luna-num-input::-webkit-inner-spin-button {
@@ -802,6 +820,27 @@ html[data-init-clipper="1"] #drawer-ai-clip {
 .luna-num-input {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Keep browser autofill background transparent instead of white/blue fill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+select:-webkit-autofill:active {
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  box-shadow: 0 0 0 1000px transparent inset !important;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  background-color: transparent !important;
+  transition: background-color 999999s ease-in-out 0s, color 999999s ease-in-out 0s;
 }
 
 .luna-num-box {
@@ -4361,33 +4400,33 @@ button:not(:disabled),
 
 .luna-toast-action-btn {
   appearance: none;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  background: #242424;
+  border: none;
+  color: #e5e5e5;
   font-family: inherit;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .luna-toast-action-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
+  background: #303030;
+  color: #ffffff;
 }
 
 .luna-toast-action-btn.is-primary {
-  background: #fafafa;
-  border-color: #fafafa;
+  background: #ededed;
+  border: none;
   color: #0a0a0a;
   font-weight: 600;
 }
 
 .luna-toast-action-btn.is-primary:hover:not(:disabled) {
-  background: rgba(250, 250, 250, 0.9);
-  border-color: rgba(250, 250, 250, 0.9);
+  background: #ffffff;
 }
 
 .luna-toast-action-btn:disabled {
@@ -7389,13 +7428,13 @@ html[data-theme="light"] .luna-toast-close:hover {
 }
 
 html[data-theme="light"] .luna-toast-action-btn {
-  background: #f4f4f4;
-  border-color: rgba(0, 0, 0, 0.16);
+  background: #ededed;
+  border-color: transparent;
   color: #171717;
 }
 
 html[data-theme="light"] .luna-toast-action-btn:hover:not(:disabled) {
-  background: #e5e5e5;
+  background: #e0e0e0;
 }
 
 html[data-theme="light"] .luna-toast-action-btn.is-primary {
@@ -7413,13 +7452,28 @@ html[data-theme="light"] .update-notes-heading {
   color: #171717;
 }
 
+html[data-theme="light"] .pill-btn-primary {
+  background-color: #171717 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .pill-btn-primary:hover:not(:disabled) {
+  background-color: #2b2b2b !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .pill-btn-primary * {
+  color: #ffffff !important;
+}
+
 html[data-theme="light"] .pill-btn-charcoal {
   background-color: #ededed !important;
   color: #171717 !important;
 }
 
-html[data-theme="light"] .pill-btn-charcoal:hover {
+html[data-theme="light"] .pill-btn-charcoal:hover:not(:disabled) {
   background-color: #e0e0e0 !important;
+  color: #171717 !important;
 }
 
 html[data-theme="light"] #confirmModalProceedBtn.is-danger,
@@ -7440,7 +7494,7 @@ html[data-theme="light"] #deleteModalConfirmBtn:hover {
 
 html[data-theme="light"] :is(
   #aiOptionsPanel, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) {
   background-color: rgba(0, 0, 0, 0.35) !important;
 }
@@ -7464,7 +7518,7 @@ html[data-theme="light"] .ai-switch-btn:not(.is-on) .ai-switch-knob {
 html[data-theme="light"] :is(
   #section-studio, #section-vault, #section-guide, #section-settings,
   #aiOptionsPanel, #aiOptionsModal, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) :is(.bg-\[\#0d0d0d\], .bg-\[\#111111\], .bg-\[\#121212\], .bg-\[\#141414\], .bg-\[\#161616\], .bg-\[\#171717\], .bg-\[\#181818\], .bg-\[\#1a1a1a\], .bg-\[\#1c1c1c\], .bg-\[\#1f1f1f\], .bg-\[\#202020\], .bg-zinc-900, .bg-zinc-950) {
   background-color: #ffffff !important;
 }
@@ -7472,7 +7526,7 @@ html[data-theme="light"] :is(
 html[data-theme="light"] :is(
   #section-studio, #section-vault, #section-guide, #section-settings,
   #aiOptionsPanel, #aiOptionsModal, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) :is(.bg-white\/\[0\.02\], .bg-white\/\[0\.03\], .bg-white\/\[0\.04\], .bg-white\/5, .bg-white\/\[0\.06\], .bg-white\/\[0\.08\], .bg-white\/10, .bg-white\/\[0\.12\], .bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-\[\#202020\]\/60, .bg-zinc-800) {
   background-color: #f4f4f4 !important;
 }
@@ -7480,7 +7534,7 @@ html[data-theme="light"] :is(
 html[data-theme="light"] :is(
   #section-studio, #section-vault, #section-guide, #section-settings,
   #aiOptionsPanel, #aiOptionsModal, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) :is(.border-white\/\[0\.04\], .border-white\/\[0\.05\], .border-white\/\[0\.06\], .border-white\/\[0\.07\], .border-white\/\[0\.08\], .border-white\/\[0\.09\], .border-white\/\[0\.10\], .border-white\/10, .border-white\/\[0\.12\], .border-white\/\[0\.14\], .border-white\/15, .border-white\/20, .border-zinc-800, .border-zinc-700) {
   border-color: rgba(0, 0, 0, 0.14) !important;
 }
@@ -7488,7 +7542,7 @@ html[data-theme="light"] :is(
 html[data-theme="light"] :is(
   #section-studio, #section-vault, #section-guide, #section-settings,
   #aiOptionsPanel, #aiOptionsModal, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) :is(.text-white, .text-zinc-100, .text-zinc-200) {
   color: #171717 !important;
 }
@@ -7496,7 +7550,7 @@ html[data-theme="light"] :is(
 html[data-theme="light"] :is(
   #section-studio, #section-vault, #section-guide, #section-settings,
   #aiOptionsPanel, #aiOptionsModal, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) .text-zinc-300 {
   color: #404040 !important;
 }
@@ -7504,7 +7558,7 @@ html[data-theme="light"] :is(
 html[data-theme="light"] :is(
   #section-studio, #section-vault, #section-guide, #section-settings,
   #aiOptionsPanel, #aiOptionsModal, #workspaceConfirmModal, #renameWorkspaceModal,
-  #deleteModal, #noticeModal, #confirmModal, #updateModal
+  #deleteModal, #noticeModal, #confirmModal, #updateModal, #whatsNewModal
 ) :is(.text-zinc-400, .text-zinc-500, .text-zinc-600, .text-zinc-700) {
   color: #525252 !important;
 }
@@ -7602,6 +7656,7 @@ html[data-theme="light"] :is(
 /* Re-affirm primary white CTAs & dark media thumbnail badges after scoped text override */
 html[data-theme="light"] button.bg-white,
 html[data-theme="light"] a.bg-white,
+html[data-theme="light"] .pill-btn-primary,
 html[data-theme="light"] #btnStartAction,
 html[data-theme="light"] #btnCheckUpdates,
 html[data-theme="light"] #btnConfirmUpdateNow {
@@ -7611,6 +7666,7 @@ html[data-theme="light"] #btnConfirmUpdateNow {
 
 html[data-theme="light"] button.bg-white *,
 html[data-theme="light"] a.bg-white *,
+html[data-theme="light"] .pill-btn-primary *,
 html[data-theme="light"] #btnStartAction *,
 html[data-theme="light"] #btnCheckUpdates *,
 html[data-theme="light"] #btnConfirmUpdateNow *,
@@ -7661,4 +7717,15 @@ html[data-theme="light"] .pill-btn-danger:hover {
   background-color: #b91c1c !important;
   border-color: #b91c1c !important;
   color: #ffffff !important;
+}
+
+html[data-theme="light"] :is(input, textarea, select):-webkit-autofill,
+html[data-theme="light"] :is(input, textarea, select):-webkit-autofill:hover,
+html[data-theme="light"] :is(input, textarea, select):-webkit-autofill:focus,
+html[data-theme="light"] :is(input, textarea, select):-webkit-autofill:active {
+  -webkit-text-fill-color: #171717 !important;
+  caret-color: #171717;
+  box-shadow: 0 0 0 1000px transparent inset !important;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  background-color: transparent !important;
 }

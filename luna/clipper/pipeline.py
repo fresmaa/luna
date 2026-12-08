@@ -24,7 +24,7 @@ from .downloader import (
 )
 from .highlights import get_highlights
 from .llm import call_llm
-from .transcriber import fetch_native_transcript_only, transcribe_local
+from .transcriber import fetch_native_transcript_only, speech_to_text_unavailable_reason, transcribe_local
 
 
 FAST_PARTIAL_MIN_DURATION_S = 600.0
@@ -187,6 +187,8 @@ def generate_shorts(
         validate_clip_count_for_duration(num_clips, pre_dur)
 
     use_partial_flow = bool(fast_mode and is_remote_yt and dur_meta >= FAST_PARTIAL_MIN_DURATION_S)
+    if on_status:
+        on_status("workflow_partial" if use_partial_flow else "workflow_full")
 
     if use_partial_flow:
         if cancel_event is not None and cancel_event.is_set():
@@ -197,12 +199,28 @@ def generate_shorts(
             youtube_url, out_dir=out_dir, language=language, on_status=None
         )
         has_native_subs = bool(transcript and transcript.get("segments"))
+        if not has_native_subs:
+            from .config import free_fast_mode as _is_free_fast, transcribe_provider as _tx_provider
+            if _tx_provider() == "youtube":
+                if _is_free_fast():
+                    raise RuntimeError(
+                        "No YouTube captions found for this video. Turn off Free & Fast Mode or switch "
+                        "Transcription provider in Settings to transcribe audio."
+                    )
+                raise RuntimeError(
+                    "No YouTube captions found for this video. Switch Transcription provider in Settings "
+                    "to Auto (YouTube Captions First), Local Whisper, or a cloud speech-to-text provider."
+                )
+            # Fail before downloading audio that nothing installed or configured can transcribe.
+            unavailable = speech_to_text_unavailable_reason()
+            if unavailable:
+                raise RuntimeError(unavailable)
         has_heatmap = bool(meta_info.get("heatmap"))
         effective_zero_api = bool(zero_api) or (zero_api is None and llm_provider() == "local")
         need_audio = (not has_native_subs) or (effective_zero_api and not has_heatmap and dur_meta <= 1800.0)
         if need_audio:
             if on_status:
-                on_status("downloading")
+                on_status("extracting_audio")
             try:
                 audio_path = download_audio_only(youtube_url, out_dir=out_dir, progress_hook=progress_hook)
             except ActiveLivestreamError:
@@ -220,6 +238,9 @@ def generate_shorts(
         if not transcript or not transcript.get("segments"):
             # Fall back to standard full download if partial caption/audio path cannot produce a transcript
             use_partial_flow = False
+            if on_status:
+                on_status("workflow_full")
+                on_status("downloading")
 
     source_download_fmt = _resolve_source_download_fmt(download_format, aspect_ratio)
 
@@ -255,11 +276,11 @@ def generate_shorts(
         on_status("ranking_highlights")
 
     if str(clip_duration_mode or "auto").strip().lower() == "custom":
-        eff_min_clip_s = float(max(35, min(85, int(min_clip_sec))))
+        eff_min_clip_s = float(max(15, min(85, int(min_clip_sec))))
         eff_max_clip_s = float(max(int(eff_min_clip_s) + 5, min(90, int(max_clip_sec))))
     else:
-        eff_min_clip_s = 40.0
-        eff_max_clip_s = 55.0
+        eff_min_clip_s = 20.0
+        eff_max_clip_s = 70.0
 
     hl_kwargs: Dict = {
         "min_clip_s": eff_min_clip_s,
@@ -268,6 +289,21 @@ def generate_shorts(
     }
     if heatmap:
         hl_kwargs["heatmap"] = heatmap
+    chapters = info.get("chapters") or meta_info.get("chapters") or []
+    if chapters:
+        hl_kwargs["chapters"] = chapters
+    vtitle = info.get("title") or meta_info.get("title") or ""
+    if vtitle:
+        hl_kwargs["video_title"] = vtitle
+    vchan = (
+        info.get("channel")
+        or info.get("uploader")
+        or meta_info.get("channel")
+        or meta_info.get("uploader")
+        or ""
+    )
+    if vchan:
+        hl_kwargs["video_channel"] = vchan
     if focus_prompt:
         hl_kwargs["focus_prompt"] = focus_prompt
     if compile_mode:
@@ -278,7 +314,7 @@ def generate_shorts(
     elif zero_api is False:
         hl_kwargs["zero_api"] = False
     analysis_media = audio_path or source_path
-    if analysis_media and zero_api is not False:
+    if analysis_media:
         hl_kwargs["media_path"] = analysis_media
 
     highlights_result = get_highlights(
@@ -341,6 +377,7 @@ def generate_shorts(
 
         if not source_path:
             if on_status:
+                on_status("workflow_full")
                 on_status("downloading")
             source_path = download_youtube_local(
                 youtube_url, fmt=source_download_fmt, out_dir=out_dir, progress_hook=progress_hook
